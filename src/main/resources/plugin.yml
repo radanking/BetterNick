@@ -1,0 +1,9 @@
+name: BetterNick
+version: '${version}'
+main: com.example.betternick.BetterNick
+api-version: '26.3'
+permissions:
+  betternick.use:
+    default: op
+  betternick.color:
+    default: op
