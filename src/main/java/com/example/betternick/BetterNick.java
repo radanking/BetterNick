@@ -8,8 +8,8 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
-import net.kyori.adventure.text.minimessage.tag.standard.StandardTags;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
+import net.kyori.adventure.text.minimessage.tag.standard.StandardTags;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
@@ -59,6 +59,17 @@ public class BetterNick extends JavaPlugin implements Listener {
                 event.registrar().register(buildCommand(), "Set your nickname"));
 
         Bukkit.getOnlinePlayers().forEach(this::apply);
+
+        // Every 2 seconds: put nicked players back into the hidden team
+        // if another plugin removed them from it.
+        Bukkit.getScheduler().runTaskTimer(this, () -> {
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                if (p.getPersistentDataContainer().has(nickKey, PersistentDataType.STRING)
+                        && !hiddenTeam.hasEntry(p.getName())) {
+                    hiddenTeam.addEntry(p.getName());
+                }
+            }
+        }, 40L, 40L);
     }
 
     @Override
@@ -69,6 +80,8 @@ public class BetterNick extends JavaPlugin implements Listener {
         tags.values().forEach(TextDisplay::remove);
         tags.clear();
     }
+
+    // ---------- Command ----------
 
     private com.mojang.brigadier.tree.LiteralCommandNode<CommandSourceStack> buildCommand() {
         return Commands.literal("nick")
@@ -101,6 +114,8 @@ public class BetterNick extends JavaPlugin implements Listener {
                 .build();
     }
 
+    // ---------- Core logic ----------
+
     private void apply(Player p) {
         removeTag(p);
         String raw = p.getPersistentDataContainer().get(nickKey, PersistentDataType.STRING);
@@ -123,7 +138,7 @@ public class BetterNick extends JavaPlugin implements Listener {
             d.setPersistent(false);
             d.setVisibleByDefault(false);
             d.setTransformation(new Transformation(
-                    new Vector3f(0f, 0.3f, 0f), new AxisAngle4f(),
+                    new Vector3f(0f, 0.5f, 0f), new AxisAngle4f(),
                     new Vector3f(1f, 1f, 1f), new AxisAngle4f()));
         });
         p.addPassenger(td);
@@ -142,6 +157,8 @@ public class BetterNick extends JavaPlugin implements Listener {
     private void reapplyNextTick(Player p) {
         Bukkit.getScheduler().runTask(this, () -> { if (p.isOnline()) apply(p); });
     }
+
+    // ---------- Events ----------
 
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
